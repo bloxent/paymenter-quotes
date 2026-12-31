@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# tests/live.sh <shop container> <panel container> <egg> <node> [Pterodactyl|BloxentBridge]: with a real panel that is already connected. Only for test systems: it books the node over for a moment and clears the people and services it made.
+cd "$(dirname "$0")/.."; export MSYS_NO_PATHCONV=1; s=${1:?}; p=${2:?}; e=${3:?}; n=${4:?}
+was=$(docker exec -w /app $p php artisan tinker --execute="\$n = Pterodactyl\Models\Node::find($n); echo \$n->memory_overallocate, ' ', \$n->disk_overallocate; \$n->forceFill(['memory_overallocate' => 900, 'disk_overallocate' => 900])->saveQuietly();" | tail -1); top=$(docker exec -w /app $p php artisan tinker --execute="echo (int) Pterodactyl\Models\User::max('id');" | tail -1)
+docker cp -q BloxentQuotes "$s:/app/extensions/Others/"; docker cp -q tests/live.php "$s:/tmp/quotes-live.php"; docker exec -u nginx "$s" php -d memory_limit=1G /tmp/quotes-live.php $e $n $5; end=$?
+docker exec -w /app $p php artisan tinker --execute="[\$m, \$d] = explode(' ', '$was'); Pterodactyl\Models\Node::find($n)->forceFill(['memory_overallocate' => \$m, 'disk_overallocate' => \$d])->saveQuietly(); DB::table('bridge_services')->whereNull('server_id')->delete(); Pterodactyl\Models\User::where('id', '>', $top)->where('email', 'like', '%@example.com%')->whereDoesntHave('servers')->delete();" >/dev/null; exit $end
